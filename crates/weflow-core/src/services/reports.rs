@@ -131,10 +131,13 @@ impl ServiceHub {
     ///
     /// 读不出会话列表时返回数据库层的错误。
     fn report_private_sessions(&self, wcdb: &Wcdb, own_name: &str) -> AppResult<Vec<String>> {
+        // 年度报告与聊天分析共用「不统计的好友」名单：用户名去掉首尾空白、转成小写后比较。
+        let excluded: HashSet<String> = self.analytics_excluded_usernames()?.into_iter().collect();
         Ok(read_or_absent(wcdb.sessions())?
             .into_iter()
             .map(|s| s.username)
             .filter(|u| is_private_session(u, own_name))
+            .filter(|u| excluded.is_empty() || !excluded.contains(&u.trim().to_lowercase()))
             .collect())
     }
 

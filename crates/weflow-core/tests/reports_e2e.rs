@@ -545,3 +545,25 @@ fn the_moments_post_count_in_a_report_counts_only_the_owners_own_posts() {
     });
     assert_eq!(posts, [Some(0), Some(0)], "all years, 2023");
 }
+
+/// 年度报告遵循「不统计的好友」名单：排掉 Pal 后只剩 Old 的 115 条；名单按小写归一化比较，清空后恢复原样。
+#[test]
+fn the_annual_report_leaves_out_the_friends_excluded_from_statistics() {
+    let (_root, hub, _f) = common::custom_hub("report-excluded", year_with_two_friends);
+    let saved = hub
+        .analytics_set_excluded_usernames(&[" WXID_PAL ".to_string()])
+        .unwrap();
+    assert_eq!(saved, vec!["wxid_pal"]);
+
+    let a = hub.report_annual(2023).unwrap();
+    assert_eq!((a.total_messages, a.total_friends), (115, 1));
+    let json = serde_json::to_string(&a).unwrap();
+    assert!(
+        !json.contains("wxid_pal") && !json.contains("Pal"),
+        "the excluded friend leaked into the report: {json}"
+    );
+
+    hub.analytics_set_excluded_usernames(&[]).unwrap();
+    let all = hub.report_annual(2023).unwrap();
+    assert_eq!((all.total_messages, all.total_friends), (235, 2));
+}
